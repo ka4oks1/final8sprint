@@ -25,14 +25,12 @@ func (s ParcelStore) Add(p Parcel) (int, error) {
 
 	if err != nil {
 
-		fmt.Println(err)
 		return 0, err
 	}
 
 	id, err := res.LastInsertId()
 
 	if err != nil {
-		fmt.Println(err)
 		return 0, err
 	}
 
@@ -42,13 +40,12 @@ func (s ParcelStore) Add(p Parcel) (int, error) {
 
 func (s ParcelStore) Get(number int) (Parcel, error) {
 
-	row := s.db.QueryRow(`SELECT * FROM parcel WHERE number = :number;`, sql.Named("number", number))
+	row := s.db.QueryRow(`SELECT number,client,status,address,created_at FROM parcel WHERE number = :number;`, sql.Named("number", number))
 	p := Parcel{}
 	err := row.Scan(&p.Number, &p.Client, &p.Status, &p.Address, &p.CreatedAt)
 	if err != nil {
-
 		fmt.Println(err)
-		return p, err
+		return Parcel{}, err
 	}
 	// реализуйте чтение строки по заданному number
 	// здесь из таблицы должна вернуться только одна строка
@@ -66,6 +63,7 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 	if err != nil {
 
 		fmt.Println(err)
+		return nil, err
 	}
 	defer rows.Close()
 
@@ -77,11 +75,14 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 		if err != nil {
 
 			fmt.Println(err)
-			return nil, nil
+			return nil, err
 		}
 		res = append(res, p)
 	}
-
+	if err = rows.Err(); err != nil {
+		fmt.Println(err)
+		return nil, err
+	}
 	// заполните срез Parcel данными из таблицы
 
 	return res, nil
@@ -105,10 +106,11 @@ func (s ParcelStore) SetAddress(number int, address string) error {
 	// реализуйте обновление адреса в таблице parcel
 	// менять адрес можно только если значение статуса registered
 
-	_, err := s.db.Exec(`UPDATE parcel SET address = :address WHERE number = :number;`,
+	_, err := s.db.Exec(`UPDATE parcel SET address = :address WHERE number = :number AND status = :status ;`,
 		sql.Named("address", address),
 		//sql.Named("status", ParcelStatusRegistered),
-		sql.Named("number", number))
+		sql.Named("number", number),
+		sql.Named("status", ParcelStatusRegistered))
 
 	if err != nil {
 
@@ -127,8 +129,6 @@ func (s ParcelStore) Delete(number int) error {
 		sql.Named("status", ParcelStatusRegistered))
 
 	if err != nil {
-
-		fmt.Println(err)
 		return err
 	}
 
